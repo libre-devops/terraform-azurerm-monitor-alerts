@@ -22,7 +22,7 @@ module "tags" {
 
 module "rg" {
   source  = "libre-devops/rg/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_groups = [{ name = local.rg_name, location = local.location, tags = module.tags.tags }]
 }
@@ -31,7 +31,7 @@ module "rg" {
 # for the metric and smart detector rules, and a standard web test for the availability criteria.
 module "law" {
   source  = "libre-devops/log-analytics-workspace/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   location          = local.location
@@ -44,7 +44,7 @@ module "law" {
 
 module "app_insights" {
   source  = "libre-devops/application-insights/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   location          = local.location
@@ -77,7 +77,7 @@ resource "azurerm_application_insights_standard_web_test" "availability" {
 # Where every rule fans out.
 module "action_group" {
   source  = "libre-devops/monitor-action-group/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids[local.rg_name]
   tags              = module.tags.tags

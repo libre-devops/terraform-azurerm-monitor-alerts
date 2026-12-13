@@ -65,7 +65,7 @@ locals {
 
 module "monitor_alerts" {
   source  = "libre-devops/monitor-alerts/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -113,15 +113,15 @@ real action group, App Insights component, web test, and Log Analytics workspace
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Modules
 
@@ -130,7 +130,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_monitor_activity_log_alert.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_activity_log_alert) | resource |
 | [azurerm_monitor_metric_alert.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_metric_alert) | resource |
 | [azurerm_monitor_scheduled_query_rules_alert_v2.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_scheduled_query_rules_alert_v2) | resource |
@@ -139,7 +139,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_activity_log_alerts"></a> [activity\_log\_alerts](#input\_activity\_log\_alerts) | Activity log alert rules keyed by name: subscription control-plane events (Administrative),<br/>Service Health, and Resource Health. criteria.category is required; the service\_health and<br/>resource\_health blocks refine their categories. | <pre>map(object({<br/>    scopes      = list(string)<br/>    description = optional(string)<br/>    enabled     = optional(bool, true)<br/>    tags        = optional(map(string))<br/><br/>    action_group_ids   = optional(list(string), [])<br/>    webhook_properties = optional(map(string))<br/><br/>    criteria = object({<br/>      category                = string<br/>      caller                  = optional(string)<br/>      level                   = optional(string)<br/>      levels                  = optional(list(string))<br/>      operation_name          = optional(string)<br/>      resource_group          = optional(string)<br/>      resource_groups         = optional(list(string))<br/>      resource_id             = optional(string)<br/>      resource_ids            = optional(list(string))<br/>      resource_provider       = optional(string)<br/>      resource_providers      = optional(list(string))<br/>      resource_type           = optional(string)<br/>      resource_types          = optional(list(string))<br/>      status                  = optional(string)<br/>      statuses                = optional(list(string))<br/>      sub_status              = optional(string)<br/>      sub_statuses            = optional(list(string))<br/>      recommendation_category = optional(string)<br/>      recommendation_impact   = optional(string)<br/>      recommendation_type     = optional(string)<br/><br/>      service_health = optional(object({<br/>        events    = optional(list(string))<br/>        locations = optional(list(string))<br/>        services  = optional(list(string))<br/>      }))<br/><br/>      resource_health = optional(object({<br/>        current  = optional(list(string))<br/>        previous = optional(list(string))<br/>        reason   = optional(list(string))<br/>      }))<br/>    })<br/>  }))</pre> | `{}` | no |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for the regional alert rules (scheduled query rules). Metric, smart detector, and activity log alerts are location-less or global. | `string` | n/a | yes |
 | <a name="input_metric_alerts"></a> [metric\_alerts](#input\_metric\_alerts) | Metric alert rules keyed by name. Names are descriptive (they are the alert's display surface):<br/>static criteria, dynamic (ML thresholds) criteria, and App Insights web test availability<br/>criteria are all supported; exactly one style per rule. action\_group\_ids wires the fan-out. | <pre>map(object({<br/>    scopes      = list(string)<br/>    description = optional(string)<br/>    severity    = optional(number, 3)<br/>    enabled     = optional(bool, true)<br/>    frequency   = optional(string, "PT5M")<br/>    window_size = optional(string, "PT5M")<br/>    tags        = optional(map(string))<br/><br/>    auto_mitigate            = optional(bool, true)<br/>    target_resource_type     = optional(string)<br/>    target_resource_location = optional(string)<br/><br/>    action_group_ids   = optional(list(string), [])<br/>    webhook_properties = optional(map(string))<br/><br/>    criteria = optional(list(object({<br/>      metric_namespace       = string<br/>      metric_name            = string<br/>      aggregation            = string<br/>      operator               = string<br/>      threshold              = number<br/>      skip_metric_validation = optional(bool)<br/>      dimensions = optional(list(object({<br/>        name     = string<br/>        operator = string<br/>        values   = list(string)<br/>      })), [])<br/>    })), [])<br/><br/>    dynamic_criteria = optional(list(object({<br/>      metric_namespace         = string<br/>      metric_name              = string<br/>      aggregation              = string<br/>      operator                 = string<br/>      alert_sensitivity        = string<br/>      evaluation_total_count   = optional(number)<br/>      evaluation_failure_count = optional(number)<br/>      ignore_data_before       = optional(string)<br/>      skip_metric_validation   = optional(bool)<br/>      dimensions = optional(list(object({<br/>        name     = string<br/>        operator = string<br/>        values   = list(string)<br/>      })), [])<br/>    })), [])<br/><br/>    web_test_availability_criteria = optional(object({<br/>      web_test_id           = string<br/>      component_id          = string<br/>      failed_location_count = number<br/>    }))<br/>  }))</pre> | `{}` | no |
@@ -151,7 +151,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_activity_log_alert_ids"></a> [activity\_log\_alert\_ids](#output\_activity\_log\_alert\_ids) | Map of activity log alert name to its resource id. |
 | <a name="output_metric_alert_ids"></a> [metric\_alert\_ids](#output\_metric\_alert\_ids) | Map of metric alert name to its resource id. |
 | <a name="output_resource_group_name"></a> [resource\_group\_name](#output\_resource\_group\_name) | Resource group name parsed from resource\_group\_id. |
