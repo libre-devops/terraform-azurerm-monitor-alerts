@@ -6,6 +6,14 @@
 locals {
   rg      = provider::azurerm::parse_resource_id(var.resource_group_id)
   rg_name = local.rg.resource_group_name
+
+  # No identity unless the caller asks for one: a rule with an identity runs its query as that
+  # identity, which needs a reader role the module does not grant.
+  scheduled_query_identities = {
+    for k, a in var.scheduled_query_alerts : k => (
+      a.identity == null ? null : a.identity.type == "None" ? null : a.identity
+    )
+  }
 }
 
 resource "azurerm_monitor_metric_alert" "this" {
@@ -147,7 +155,7 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "this" {
   }
 
   dynamic "identity" {
-    for_each = each.value.identity != null ? [each.value.identity] : []
+    for_each = local.scheduled_query_identities[each.key] == null ? [] : [local.scheduled_query_identities[each.key]]
 
     content {
       type         = identity.value.type

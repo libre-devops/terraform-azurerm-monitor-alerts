@@ -62,7 +62,7 @@ variables {
 
       custom_properties       = { team = "platform" }
       email_subject           = "Ingestion over baseline"
-      identity                = {}
+      identity                = { type = "SystemAssigned" }
       auto_mitigation_enabled = true
       skip_query_validation   = true
 
@@ -241,7 +241,7 @@ run "actions_and_identity_wire_up" {
 
   assert {
     condition     = tolist(azurerm_monitor_scheduled_query_rules_alert_v2.this["Ingestion volume - Billable data over baseline"].identity)[0].type == "SystemAssigned"
-    error_message = "identity = {} should default to a system-assigned identity."
+    error_message = "identity = { type = \"SystemAssigned\" } should render a system-assigned identity."
   }
 
   assert {
@@ -381,4 +381,130 @@ run "activity_log_bad_category_is_rejected" {
   }
 
   expect_failures = [var.activity_log_alerts]
+}
+
+# A rule with an identity queries as it, and the module grants no roles, so unset means none.
+run "scheduled_query_identity_unset_gives_none" {
+  command = plan
+
+  variables {
+    scheduled_query_alerts = {
+      "Identity rule - Billable data" = {
+        scopes           = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.OperationalInsights/workspaces/log-ldo-uks-tst-01"]
+        action_group_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Insights/actionGroups/ag-ldo-uks-tst-01"]
+
+        criteria = {
+          query     = "Usage | where IsBillable == true"
+          operator  = "GreaterThan"
+          threshold = 50
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = length(azurerm_monitor_scheduled_query_rules_alert_v2.this["Identity rule - Billable data"].identity) == 0
+    error_message = "An unset identity should leave the scheduled query rule with no identity block."
+  }
+}
+
+run "scheduled_query_identity_none_gives_none" {
+  command = plan
+
+  variables {
+    scheduled_query_alerts = {
+      "Identity rule - Billable data" = {
+        scopes           = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.OperationalInsights/workspaces/log-ldo-uks-tst-01"]
+        action_group_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Insights/actionGroups/ag-ldo-uks-tst-01"]
+        identity         = { type = "None" }
+
+        criteria = {
+          query     = "Usage | where IsBillable == true"
+          operator  = "GreaterThan"
+          threshold = 50
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = length(azurerm_monitor_scheduled_query_rules_alert_v2.this["Identity rule - Billable data"].identity) == 0
+    error_message = "identity = { type = \"None\" } should leave the scheduled query rule with no identity block."
+  }
+}
+
+run "scheduled_query_user_assigned_passes_through" {
+  command = plan
+
+  variables {
+    scheduled_query_alerts = {
+      "Identity rule - Billable data" = {
+        scopes           = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.OperationalInsights/workspaces/log-ldo-uks-tst-01"]
+        action_group_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Insights/actionGroups/ag-ldo-uks-tst-01"]
+        identity = {
+          type         = "UserAssigned"
+          identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-01"]
+        }
+
+        criteria = {
+          query     = "Usage | where IsBillable == true"
+          operator  = "GreaterThan"
+          threshold = 50
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = tolist(azurerm_monitor_scheduled_query_rules_alert_v2.this["Identity rule - Billable data"].identity)[0].type == "UserAssigned"
+    error_message = "A UserAssigned identity should pass through."
+  }
+}
+
+run "scheduled_query_user_assigned_without_identity_ids_is_rejected" {
+  command = plan
+
+  variables {
+    scheduled_query_alerts = {
+      "Identity rule - Billable data" = {
+        scopes           = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.OperationalInsights/workspaces/log-ldo-uks-tst-01"]
+        action_group_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Insights/actionGroups/ag-ldo-uks-tst-01"]
+        identity         = { type = "UserAssigned" }
+
+        criteria = {
+          query     = "Usage | where IsBillable == true"
+          operator  = "GreaterThan"
+          threshold = 50
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.scheduled_query_alerts]
+}
+
+# azurerm takes one identity type on a scheduled query rule.
+run "scheduled_query_system_and_user_assigned_is_rejected" {
+  command = plan
+
+  variables {
+    scheduled_query_alerts = {
+      "Identity rule - Billable data" = {
+        scopes           = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.OperationalInsights/workspaces/log-ldo-uks-tst-01"]
+        action_group_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.Insights/actionGroups/ag-ldo-uks-tst-01"]
+        identity = {
+          type         = "SystemAssigned, UserAssigned"
+          identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-01/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-01"]
+        }
+
+        criteria = {
+          query     = "Usage | where IsBillable == true"
+          operator  = "GreaterThan"
+          threshold = 50
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.scheduled_query_alerts]
 }

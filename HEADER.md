@@ -34,7 +34,7 @@ The module folds them into sibling maps with the quirks handled:
   machine-learned thresholds, and App Insights web test availability. Exactly one style per rule,
   validated at plan time.
 - **Log search alerts** (scheduled query rules v2) with the full criteria surface: failing
-  periods, dimensions, measured columns, managed identity, and the two proven-live traps
+  periods, dimensions, measured columns, an optional managed identity, and the two proven-live traps
   validated or documented: a non-Count aggregation REQUIRES `metric_measure_column` (validated),
   and Azure checks the KQL against the live workspace schema at create time, so rules created in
   the same apply as their target table need `skip_query_validation = true` (documented on the
@@ -108,3 +108,37 @@ module "monitor_alerts" {
 The `examples/minimal` stack is the smallest valid call (one self-contained activity log alert);
 `examples/complete` exercises all four families, every criteria style, and the fan-out through a
 real action group, App Insights component, web test, and Log Analytics workspace.
+
+## Log search alert identity
+
+A log search alert rule has no managed identity unless `identity` is set, unlike most libre-devops
+modules, which give a resource a system-assigned identity by default. A rule with a managed
+identity runs its query as that identity, so the identity needs a reader role (Log Analytics
+Reader) on every workspace the query reads; without an identity the rule uses the permissions of
+the last user or service principal that edited it
+([Create or edit a log search alert rule](https://learn.microsoft.com/azure/azure-monitor/alerts/alerts-create-log-alert-rule)).
+The module grants no roles, so a default identity would leave every rule unable to read its data.
+
+Set `identity = { type = "SystemAssigned" }` (or `UserAssigned` with `identity_ids`) and grant the
+role on the scopes yourself, for example with the libre-devops role-assignment module and the
+`scheduled_query_alert_identities` output. A managed identity is required for a query that uses
+Azure Resource Graph or Azure Data Explorer. azurerm takes one identity type on a rule, so
+`"SystemAssigned, UserAssigned"` is refused.
+
+## Upgrading from 5.0.x to 5.1.0
+
+The log search alert identity takes the same input shape as every other libre-devops module. The
+default does not change: a rule that leaves `identity` unset still has no identity, and the plan
+shows no change to it.
+
+- `identity.type` is now required when `identity` is set, so `identity = {}`, which meant
+  SystemAssigned in 5.0.x, is now refused. To keep a rule's system-assigned identity, set:
+
+  ```hcl
+  identity = { type = "SystemAssigned" }
+  ```
+
+- `identity = { type = "None" }` is accepted and means no identity, the same as leaving it unset.
+- `identity_ids` is now a list rather than a set; a set still converts without a change.
+- 5.1.0 checks at plan time that `identity.type` is `None`, `SystemAssigned` or `UserAssigned`,
+  and that `identity_ids` is set for `UserAssigned` and only then.

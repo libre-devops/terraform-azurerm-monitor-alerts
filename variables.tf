@@ -157,6 +157,14 @@ variable "scheduled_query_alerts" {
     Azure validates the KQL against the live workspace schema at rule-create time, so a rule
     that targets a table its own apply creates (for example SecurityIncident on a freshly
     onboarded Sentinel workspace) needs skip_query_validation = true (also proven live).
+
+    IDENTITY: unset means no identity, unlike most libre-devops modules. A rule with a managed
+    identity runs its query as that identity, which needs a reader role (Log Analytics Reader) on
+    every workspace the query reads; without an identity the rule uses the permissions of the
+    last user or service principal that edited it. The module grants no roles, so a default
+    identity would leave the rule unable to read its data. Set { type = "SystemAssigned" }, or
+    { type = "UserAssigned", identity_ids = [...] }, and grant the role yourself. azurerm takes
+    one identity type on a rule, so "SystemAssigned, UserAssigned" is refused.
   EOT
   type = map(object({
     scopes       = list(string)
@@ -191,9 +199,10 @@ variable "scheduled_query_alerts" {
     custom_properties = optional(map(string))
     email_subject     = optional(string)
 
+    # Identity. Unset or type "None" means no identity: a rule with an identity queries as it.
     identity = optional(object({
-      type         = optional(string, "SystemAssigned")
-      identity_ids = optional(set(string))
+      type         = string
+      identity_ids = optional(list(string))
     }))
 
     auto_mitigation_enabled           = optional(bool, false)
@@ -216,6 +225,23 @@ variable "scheduled_query_alerts" {
   validation {
     condition     = alltrue([for a in values(var.scheduled_query_alerts) : a.severity >= 0 && a.severity <= 4])
     error_message = "scheduled query alert severity is 0 (critical) to 4 (verbose)."
+  }
+
+  validation {
+    condition = alltrue([
+      for a in values(var.scheduled_query_alerts) :
+      a.identity == null || contains(["None", "SystemAssigned", "UserAssigned"], try(a.identity.type, ""))
+    ])
+    error_message = "identity.type must be None, SystemAssigned or UserAssigned. azurerm takes one identity type on a scheduled query rule, not both."
+  }
+
+  validation {
+    condition = alltrue([
+      for a in values(var.scheduled_query_alerts) : a.identity == null ? true : (
+        strcontains(try(a.identity.type, ""), "UserAssigned") ? length(coalesce(try(a.identity.identity_ids, null), [])) > 0 : length(coalesce(try(a.identity.identity_ids, null), [])) == 0
+      )
+    ])
+    error_message = "identity_ids is required for a UserAssigned identity type and not allowed for None or SystemAssigned."
   }
 }
 

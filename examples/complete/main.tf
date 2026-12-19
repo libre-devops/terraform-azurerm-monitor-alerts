@@ -53,24 +53,17 @@ module "app_insights" {
   workspace_id = module.law.workspace_ids[local.law_name]
 
   application_insights = {
-    (local.appi_name) = {}
-  }
-}
-
-# Availability test backing the web test criteria metric alert. Support resource for the example,
-# not something the module manages.
-resource "azurerm_application_insights_standard_web_test" "availability" {
-  resource_group_name = local.rg_name
-  location            = local.location
-  tags                = module.tags.tags
-
-  name                    = local.webtest_name
-  application_insights_id = module.app_insights.ids[local.appi_name]
-  geo_locations           = ["emea-nl-ams-azr", "emea-gb-db3-azr"]
-  frequency               = 300
-
-  request {
-    url = "https://www.example.com"
+    (local.appi_name) = {
+      # Availability test backing the web test criteria metric alert.
+      standard_web_tests = {
+        availability = {
+          name          = local.webtest_name
+          url           = "https://www.example.com"
+          geo_locations = ["emea-nl-ams-azr", "emea-gb-db3-azr"]
+          frequency     = 300
+        }
+      }
+    }
   }
 }
 
@@ -138,13 +131,13 @@ module "monitor_alerts" {
 
     # Web test availability alerts scope BOTH the web test and the component.
     "Availability - Web test failing from multiple locations" = {
-      scopes           = [azurerm_application_insights_standard_web_test.availability.id, module.app_insights.ids[local.appi_name]]
+      scopes           = [module.app_insights.standard_web_test_ids["${local.appi_name}|availability"], module.app_insights.ids[local.appi_name]]
       description      = "Fires when the availability test fails from two or more test locations at once."
       severity         = 1
       action_group_ids = [module.action_group.ids[local.ag_name]]
 
       web_test_availability_criteria = {
-        web_test_id           = azurerm_application_insights_standard_web_test.availability.id
+        web_test_id           = module.app_insights.standard_web_test_ids["${local.appi_name}|availability"]
         component_id          = module.app_insights.ids[local.appi_name]
         failed_location_count = 2
       }
@@ -179,7 +172,7 @@ module "monitor_alerts" {
 
       # The rule evaluates the workspace as itself; grant this identity Log Analytics Reader on
       # the scope for it to read (creation does not require the role, evaluation does).
-      identity = {}
+      identity = { type = "SystemAssigned" }
 
       # auto_mitigation_enabled and mute_actions_after_alert_duration are mutually exclusive:
       # auto-mitigation resolves the alert when the condition clears, muting suppresses repeat
