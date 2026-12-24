@@ -142,3 +142,26 @@ shows no change to it.
 - `identity_ids` is now a list rather than a set; a set still converts without a change.
 - 5.1.0 checks at plan time that `identity.type` is `None`, `SystemAssigned` or `UserAssigned`,
   and that `identity_ids` is set for `UserAssigned` and only then.
+
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `rule_enabled` | `azurerm_monitor_metric_alert` | Set enabled to true, so that the rule can raise an alert. Ignore this while the rule is off on purpose, such as during maintenance. |
+| `rule_notifies_somebody` | `azurerm_monitor_metric_alert` | Add an action block with an `action_group_id` (`action_group_ids` in the Libre DevOps module), or the rule fires without notifying anyone. Ignore this if an alert processing rule adds the action group, or if people only watch the portal. |
+| `rule_enabled` | `azurerm_monitor_scheduled_query_rules_alert_v2` | Set enabled to true, so that the rule can raise an alert. Ignore this while the rule is off on purpose, such as during maintenance. |
+| `rule_notifies_somebody` | `azurerm_monitor_scheduled_query_rules_alert_v2` | Set `action_groups` in the action block (`action_group_ids` in the Libre DevOps module), or the rule fires without notifying anyone. Ignore this if an alert processing rule adds the action group, or if people only watch the portal. |
+| `rule_enabled` | `azurerm_monitor_activity_log_alert` | Set enabled to true, so that the rule can raise an alert. Ignore this while the rule is off on purpose, such as during maintenance. |
+| `rule_notifies_somebody` | `azurerm_monitor_activity_log_alert` | Add an action block with an `action_group_id` (`action_group_ids` in the Libre DevOps module), or the rule fires without notifying anyone. Ignore this if people only watch the portal, or if an alert processing rule adds the action group, which it cannot do for Service Health. |
+| `rule_enabled` | `azurerm_monitor_smart_detector_alert_rule` | Set enabled to true, so that the detector can raise an alert. Ignore this while the rule is off on purpose, such as during maintenance. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
